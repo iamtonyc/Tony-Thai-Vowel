@@ -41,7 +41,9 @@ export default function App() {
   const [ttsError, setTtsError] = useState<string | null>(null);
   const isOnline = useOnlineStatus();
 
-  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const audioCtxRef = useRef<AudioContext | null>(null);
+  const activeSourceRef = useRef<AudioBufferSourceNode | null>(null);
+  const audioCacheRef = useRef<Map<string, ArrayBuffer>>(new Map());
 
   useEffect(() => {
     let active = true;
@@ -76,9 +78,17 @@ export default function App() {
 
   useEffect(() => {
     return () => {
-      if (audioRef.current) {
-        audioRef.current.pause();
-        audioRef.current = null;
+      if (activeSourceRef.current) {
+        try {
+          activeSourceRef.current.stop();
+        } catch {
+          // ignore already stopped
+        }
+        activeSourceRef.current = null;
+      }
+      if (audioCtxRef.current) {
+        void audioCtxRef.current.close();
+        audioCtxRef.current = null;
       }
     };
   }, []);
@@ -98,10 +108,14 @@ export default function App() {
   }, [vowels]);
 
   function stopCurrentAudio() {
-    if (audioRef.current) {
-      audioRef.current.pause();
-      audioRef.current.currentTime = 0;
-      audioRef.current = null;
+    if (activeSourceRef.current) {
+      try {
+        activeSourceRef.current.onended = null;
+        activeSourceRef.current.stop();
+      } catch {
+        // ignore if already stopped
+      }
+      activeSourceRef.current = null;
     }
     setTtsStatus('idle');
   }
@@ -112,9 +126,67 @@ export default function App() {
     setSelectedVowel(entry);
   }
 
+  function base64ToArrayBuffer(base64: string): ArrayBuffer {
+    const binary = window.atob(base64);
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i++) {
+      bytes[i] = binary.charCodeAt(i);
+    }
+    return bytes.buffer;
+  }
+
+  async function playWavBuffer(ctx: AudioContext, rawBuffer: ArrayBuffer) {
+    const decoded = await ctx.decodeAudioData(rawBuffer.slice(0));
+    stopCurrentAudio();
+    const source = ctx.createBufferSource();
+    source.buffer = decoded;
+    source.connect(ctx.destination);
+    activeSourceRef.current = source;
+    setTtsStatus('playing');
+    source.onended = () => {
+      if (activeSourceRef.current === source) {
+        activeSourceRef.current = null;
+        setTtsStatus('idle');
+      }
+    };
+    source.start(0);
+  }
+
   async function handleListen(entry: VowelEntry) {
     stopCurrentAudio();
     setTtsError(null);
+
+    const AudioCtx =
+      window.AudioContext ||
+      (window as unknown as { webkitAudioContext?: typeof AudioContext })
+        .webkitAudioContext;
+
+    if (!AudioCtx) {
+      setTtsError('Audio playback is not supported in this browser.');
+      return;
+    }
+
+    if (!audioCtxRef.current || audioCtxRef.current.state === 'closed') {
+      audioCtxRef.current = new AudioCtx();
+    }
+    const ctx = audioCtxRef.current;
+
+    // Resume synchronously inside click handler so async fetch playback is permitted on mobile/desktop.
+    if (ctx.state === 'suspended') {
+      void ctx.resume();
+    }
+
+    const cachedBuffer = audioCacheRef.current.get(entry.vowel);
+    if (cachedBuffer) {
+      try {
+        await playWavBuffer(ctx, cachedBuffer);
+      } catch {
+        setTtsStatus('idle');
+        setTtsError('Unable to play cached audio.');
+      }
+      return;
+    }
+
     setTtsStatus('loading');
 
     try {
@@ -123,6 +195,13 @@ export default function App() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ vowel: entry.vowel }),
       });
+
+      const contentType = response.headers.get('content-type') || '';
+      if (!contentType.includes('application/json')) {
+        throw new Error(
+          `TTS service returned unexpected response (${response.status}).`
+        );
+      }
 
       const data = (await response.json()) as {
         audioBase64?: string;
@@ -134,19 +213,14 @@ export default function App() {
         throw new Error(data.error || 'Unable to generate speech audio.');
       }
 
-      const audio = new Audio(
-        `data:${data.mimeType || 'audio/wav'};base64,${data.audioBase64}`
-      );
-      audioRef.current = audio;
+      const wavBuffer = base64ToArrayBuffer(data.audioBase64);
+      audioCacheRef.current.set(entry.vowel, wavBuffer);
 
-      audio.onplay = () => setTtsStatus('playing');
-      audio.onended = () => setTtsStatus('idle');
-      audio.onerror = () => {
-        setTtsStatus('idle');
-        setTtsError('Unable to play the generated audio.');
-      };
+      if (ctx.state === 'suspended') {
+        await ctx.resume();
+      }
 
-      await audio.play();
+      await playWavBuffer(ctx, wavBuffer);
     } catch (err) {
       setTtsStatus('idle');
       setTtsError(
@@ -346,15 +420,14 @@ export default function App() {
                       vowel={selectedVowel.vowel}
                       className="font-thai text-3xl sm:text-4xl font-semibold leading-[1.3]"
                     />
-                    <a
-                      href="#listen"
-                      onClick={(e) => {
-                        e.preventDefault();
+                    <button
+                      type="button"
+                      onClick={() => {
                         if (ttsStatus !== 'loading') {
-                          handleListen(selectedVowel);
+                          void handleListen(selectedVowel);
                         }
                       }}
-                      aria-disabled={ttsStatus === 'loading'}
+                      disabled={ttsStatus === 'loading'}
                       className={`text-sm font-medium underline underline-offset-4 transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900 rounded ${
                         ttsStatus === 'loading'
                           ? 'text-slate-400 decoration-slate-300 cursor-wait'
@@ -366,7 +439,17 @@ export default function App() {
                         : ttsStatus === 'playing'
                         ? 'Playing...'
                         : 'Listen'}
-                    </a>
+                    </button>
+                  </div>
+                </div>
+
+                {/* Reading Sound */}
+                <div className="col-span-1 md:col-span-3 md:px-6">
+                  <div className="text-xs font-medium text-slate-500">
+                    Reading Sound
+                  </div>
+                  <div className="mt-1 font-mono-code text-lg sm:text-2xl font-semibold text-red-600">
+                    {selectedVowel.readingSound}
                   </div>
                 </div>
 
@@ -385,16 +468,6 @@ export default function App() {
                     <span className="text-base sm:text-xl font-semibold text-slate-900">
                       {selectedVowel.lengthForm}
                     </span>
-                  </div>
-                </div>
-
-                {/* Reading Sound */}
-                <div className="col-span-1 md:col-span-3 md:px-6">
-                  <div className="text-xs font-medium text-slate-500">
-                    Reading Sound
-                  </div>
-                  <div className="mt-1 font-mono-code text-lg sm:text-2xl font-semibold text-red-600">
-                    {selectedVowel.readingSound}
                   </div>
                 </div>
 

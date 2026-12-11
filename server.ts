@@ -91,9 +91,31 @@ app.post('/api/tts', async (req, res) => {
 
     res.json(payload);
   } catch (err) {
-    const message =
+    const rawMessage =
       err instanceof Error ? err.message : 'Google TTS request failed.';
-    res.status(500).json({ error: message });
+    if (
+      rawMessage.includes('RESOURCE_EXHAUSTED') ||
+      rawMessage.includes('429') ||
+      rawMessage.toLowerCase().includes('quota')
+    ) {
+      res.status(429).json({
+        error:
+          'Google TTS rate limit reached (free tier allows 3 requests per minute). Wait a moment and try again, or select a billing-enabled API key in Settings > Secrets.',
+      });
+      return;
+    }
+    if (
+      rawMessage.includes('API_KEY_INVALID') ||
+      rawMessage.includes('PERMISSION_DENIED') ||
+      rawMessage.includes('403')
+    ) {
+      res.status(403).json({
+        error:
+          'Gemini API key is invalid or unauthorized. Please check Settings > Secrets.',
+      });
+      return;
+    }
+    res.status(500).json({ error: rawMessage });
   }
 });
 

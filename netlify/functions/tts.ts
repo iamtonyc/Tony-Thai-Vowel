@@ -95,8 +95,34 @@ export default async (req: Request): Promise<Response> => {
 
     return Response.json(payload);
   } catch (err) {
-    const message =
+    const rawMessage =
       err instanceof Error ? err.message : 'Google TTS request failed.';
-    return Response.json({ error: message }, { status: 500 });
+    if (
+      rawMessage.includes('RESOURCE_EXHAUSTED') ||
+      rawMessage.includes('429') ||
+      rawMessage.toLowerCase().includes('quota')
+    ) {
+      return Response.json(
+        {
+          error:
+            'Google TTS rate limit reached (free tier allows 3 requests per minute). Wait a moment and try again, or use a billing-enabled API key.',
+        },
+        { status: 429 }
+      );
+    }
+    if (
+      rawMessage.includes('API_KEY_INVALID') ||
+      rawMessage.includes('PERMISSION_DENIED') ||
+      rawMessage.includes('403')
+    ) {
+      return Response.json(
+        {
+          error:
+            'Gemini API key is invalid or unauthorized. Please verify GEMINI_API_KEY in Netlify environment variables.',
+        },
+        { status: 403 }
+      );
+    }
+    return Response.json({ error: rawMessage }, { status: 500 });
   }
 };
