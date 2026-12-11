@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight, WifiOff } from 'lucide-react';
+import { WifiOff } from 'lucide-react';
 import { ColoredThaiVowel } from './components/ColoredThaiVowel';
 import { PWAInstallButton } from './components/PWAInstallButton';
 import { useOnlineStatus } from './hooks/usePWAInstall';
@@ -97,11 +97,6 @@ export default function App() {
     };
   }, [vowels]);
 
-  const selectedIndex = useMemo(() => {
-    if (!selectedVowel) return -1;
-    return filteredVowels.findIndex((v) => v.id === selectedVowel.id);
-  }, [filteredVowels, selectedVowel]);
-
   function stopCurrentAudio() {
     if (audioRef.current) {
       audioRef.current.pause();
@@ -158,17 +153,6 @@ export default function App() {
         err instanceof Error ? err.message : 'Google TTS request failed.'
       );
     }
-  }
-
-  function handleStep(delta: number) {
-    if (filteredVowels.length === 0) return;
-    if (selectedIndex === -1) {
-      handleSelectVowel(filteredVowels[0]);
-      return;
-    }
-    const nextIdx =
-      (selectedIndex + delta + filteredVowels.length) % filteredVowels.length;
-    handleSelectVowel(filteredVowels[nextIdx]);
   }
 
   return (
@@ -352,72 +336,37 @@ export default function App() {
           ) : (
             <div>
               <div className="grid grid-cols-2 md:grid-cols-12 gap-4 md:gap-0 items-center md:divide-x md:divide-slate-200">
-                {/* Selected Vowel Glyph & Controls */}
-                <div className="col-span-2 md:col-span-4 md:pr-6 flex items-center justify-between gap-3">
-                  <div className="flex items-center gap-3.5">
-                    <div
-                      className={`w-14 h-14 sm:w-18 sm:h-18 rounded-xl border flex items-center justify-center shrink-0 ${getSwatchColor(
-                        selectedVowel.category
-                      )}`}
-                    >
-                      <ColoredThaiVowel
-                        vowel={selectedVowel.vowel}
-                        className="font-thai text-3xl sm:text-5xl font-medium leading-[1.4]"
-                      />
-                    </div>
-                    <div>
-                      <div className="text-xs font-medium text-slate-500">
-                        Selected Vowel
-                      </div>
-                      <div className="flex items-baseline gap-3 mt-0.5">
-                        <ColoredThaiVowel
-                          vowel={selectedVowel.vowel}
-                          className="font-thai text-xl sm:text-2xl font-semibold leading-[1.4]"
-                        />
-                        <a
-                          href="#listen"
-                          onClick={(e) => {
-                            e.preventDefault();
-                            if (ttsStatus !== 'loading') {
-                              handleListen(selectedVowel);
-                            }
-                          }}
-                          aria-disabled={ttsStatus === 'loading'}
-                          className={`text-sm font-medium underline underline-offset-4 transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900 rounded ${
-                            ttsStatus === 'loading'
-                              ? 'text-slate-400 decoration-slate-300 cursor-wait'
-                              : 'text-slate-900 decoration-slate-400 hover:decoration-slate-900 cursor-pointer'
-                          }`}
-                        >
-                          {ttsStatus === 'loading'
-                            ? 'Loading...'
-                            : ttsStatus === 'playing'
-                            ? 'Playing...'
-                            : 'Listen'}
-                        </a>
-                      </div>
-                    </div>
+                {/* Selected Vowel Glyph & Listen Link */}
+                <div className="col-span-2 md:col-span-3 md:pr-6">
+                  <div className="text-xs font-medium text-slate-500">
+                    Selected Vowel
                   </div>
-
-                  <div className="flex items-center gap-1.5 shrink-0">
-                    <button
-                      type="button"
-                      onClick={() => handleStep(-1)}
-                      aria-label="Previous vowel"
-                      title="Previous vowel"
-                      className="p-2 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900"
+                  <div className="flex items-baseline gap-4 mt-1">
+                    <ColoredThaiVowel
+                      vowel={selectedVowel.vowel}
+                      className="font-thai text-3xl sm:text-4xl font-semibold leading-[1.3]"
+                    />
+                    <a
+                      href="#listen"
+                      onClick={(e) => {
+                        e.preventDefault();
+                        if (ttsStatus !== 'loading') {
+                          handleListen(selectedVowel);
+                        }
+                      }}
+                      aria-disabled={ttsStatus === 'loading'}
+                      className={`text-sm font-medium underline underline-offset-4 transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900 rounded ${
+                        ttsStatus === 'loading'
+                          ? 'text-slate-400 decoration-slate-300 cursor-wait'
+                          : 'text-slate-900 decoration-slate-400 hover:decoration-slate-900 cursor-pointer'
+                      }`}
                     >
-                      <ChevronLeft className="w-4 h-4" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleStep(1)}
-                      aria-label="Next vowel"
-                      title="Next vowel"
-                      className="p-2 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900"
-                    >
-                      <ChevronRight className="w-4 h-4" />
-                    </button>
+                      {ttsStatus === 'loading'
+                        ? 'Loading...'
+                        : ttsStatus === 'playing'
+                        ? 'Playing...'
+                        : 'Listen'}
+                    </a>
                   </div>
                 </div>
 
@@ -440,11 +389,11 @@ export default function App() {
                 </div>
 
                 {/* Reading Sound */}
-                <div className="col-span-1 md:col-span-2 md:px-6">
+                <div className="col-span-1 md:col-span-3 md:px-6">
                   <div className="text-xs font-medium text-slate-500">
                     Reading Sound
                   </div>
-                  <div className="mt-1 font-mono-code text-lg sm:text-2xl font-semibold text-slate-900">
+                  <div className="mt-1 font-mono-code text-lg sm:text-2xl font-semibold text-red-600">
                     {selectedVowel.readingSound}
                   </div>
                 </div>
