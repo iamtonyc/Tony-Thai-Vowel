@@ -283,7 +283,7 @@ export default function App() {
               No vowels match the selected filter.
             </div>
           ) : (
-            <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 gap-3.5 pb-4">
+            <div className="grid grid-cols-4 sm:grid-cols-6 md:grid-cols-8 gap-2.5 pb-4">
               {filteredVowels.map((item) => {
                 const isSelected = selectedVowel?.id === item.id;
                 return (
@@ -294,14 +294,14 @@ export default function App() {
                     aria-pressed={isSelected}
                     aria-label={`${item.vowel} (${item.lengthForm})`}
                     title={`${item.vowel} — ${item.lengthForm}`}
-                    className={`flex items-center justify-center min-h-[96px] px-3 py-4 rounded-xl border transition-all duration-150 ease-out cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:ring-offset-2 active:scale-[0.98] ${getButtonColors(
+                    className={`flex items-center justify-center min-h-[56px] sm:min-h-[64px] px-2 py-2 rounded-lg border transition-all duration-150 ease-out cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:ring-offset-2 active:scale-[0.98] ${getButtonColors(
                       item.category,
                       isSelected
                     )}`}
                   >
                     <ColoredThaiVowel
                       vowel={item.vowel}
-                      className="font-thai text-4xl sm:text-5xl font-medium leading-[1.4] select-none"
+                      className="font-thai text-2xl sm:text-3xl font-medium leading-[1.3] select-none"
                     />
                   </button>
                 );
