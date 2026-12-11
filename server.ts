@@ -3,22 +3,52 @@ import express from 'express';
 import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { GoogleGenAI } from '@google/genai';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-const ttsAi = new GoogleGenAI({
-  apiKey: process.env.GEMINI_API_KEY,
-  apiVersion: 'v1beta',
-  httpOptions: {
-    headers: {
-      'User-Agent': 'aistudio-build',
-    },
-  },
-});
-
 const audioCache = new Map<string, { audioBase64: string; mimeType: string }>();
+
+async function fetchGoogleTtsAudio(
+  vowel: string
+): Promise<{ audioBase64: string; mimeType: string }> {
+  const cached = audioCache.get(vowel);
+  if (cached) {
+    return cached;
+  }
+
+  const url = `https://translate.google.com/translate_tts?ie=UTF-8&q=${encodeURIComponent(
+    vowel
+  )}&tl=th&client=tw-ob`;
+
+  const response = await fetch(url, {
+    headers: {
+      'User-Agent':
+        'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+      Referer: 'https://translate.google.com/',
+    },
+  });
+
+  if (!response.ok) {
+    throw new Error(`Google TTS service returned status ${response.status}.`);
+  }
+
+  const arrayBuffer = await response.arrayBuffer();
+  if (!arrayBuffer || arrayBuffer.byteLength === 0) {
+    throw new Error('Google TTS service returned empty audio.');
+  }
+
+  const payload = {
+    audioBase64: Buffer.from(arrayBuffer).toString('base64'),
+    mimeType: response.headers.get('content-type') || 'audio/mpeg',
+  };
+
+  if (audioCache.size < 100) {
+    audioCache.set(vowel, payload);
+  }
+
+  return payload;
+}
 
 const app = express();
 app.use(express.json());
@@ -30,92 +60,13 @@ app.post('/api/tts', async (req, res) => {
     return;
   }
 
-  if (!process.env.GEMINI_API_KEY) {
-    res.status(500).json({
-      error: 'GEMINI_API_KEY is not configured. Please check Settings > Secrets.',
-    });
-    return;
-  }
-
-  const cached = audioCache.get(vowel);
-  if (cached) {
-    res.json(cached);
-    return;
-  }
-
   try {
-    const response = await ttsAi.models.generateContent({
-      model: 'gemini-3.8-flash-lite-tts',
-      contents: [
-        {
-          role: 'user',
-          parts: [
-            {
-              text: vowel,
-              speechMetadata: {
-                style:
-                  'Clear, calm Thai language instructor pronouncing a single Thai vowel sound clearly in standard Thai.',
-              },
-            },
-          ],
-        },
-      ],
-      config: {
-        responseModalities: ['AUDIO'],
-        speechConfig: {
-          voiceConfig: {
-            prebuiltVoiceConfig: { voiceName: 'Kore' },
-          },
-        },
-      },
-    });
-
-    const inlineData =
-      response.candidates?.[0]?.content?.parts?.[0]?.inlineData;
-
-    if (!inlineData?.data) {
-      res.status(502).json({
-        error: 'Google TTS service did not return audio data.',
-      });
-      return;
-    }
-
-    const payload = {
-      audioBase64: inlineData.data,
-      mimeType: inlineData.mimeType || 'audio/wav',
-    };
-
-    if (audioCache.size < 100) {
-      audioCache.set(vowel, payload);
-    }
-
+    const payload = await fetchGoogleTtsAudio(vowel);
     res.json(payload);
   } catch (err) {
-    const rawMessage =
+    const message =
       err instanceof Error ? err.message : 'Google TTS request failed.';
-    if (
-      rawMessage.includes('RESOURCE_EXHAUSTED') ||
-      rawMessage.includes('429') ||
-      rawMessage.toLowerCase().includes('quota')
-    ) {
-      res.status(429).json({
-        error:
-          'Google TTS rate limit reached (free tier allows 3 requests per minute). Wait a moment and try again, or select a billing-enabled API key in Settings > Secrets.',
-      });
-      return;
-    }
-    if (
-      rawMessage.includes('API_KEY_INVALID') ||
-      rawMessage.includes('PERMISSION_DENIED') ||
-      rawMessage.includes('403')
-    ) {
-      res.status(403).json({
-        error:
-          'Gemini API key is invalid or unauthorized. Please check Settings > Secrets.',
-      });
-      return;
-    }
-    res.status(500).json({ error: rawMessage });
+    res.status(502).json({ error: message });
   }
 });
 

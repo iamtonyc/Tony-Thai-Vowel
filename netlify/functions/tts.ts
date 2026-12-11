@@ -1,15 +1,3 @@
-import { GoogleGenAI } from '@google/genai';
-
-const ttsAi = new GoogleGenAI({
-  apiKey: process.env.GEMINI_API_KEY,
-  apiVersion: 'v1beta',
-  httpOptions: {
-    headers: {
-      'User-Agent': 'aistudio-build',
-    },
-  },
-});
-
 const audioCache = new Map<string, { audioBase64: string; mimeType: string }>();
 
 export default async (req: Request): Promise<Response> => {
@@ -32,61 +20,42 @@ export default async (req: Request): Promise<Response> => {
     );
   }
 
-  if (!process.env.GEMINI_API_KEY) {
-    return Response.json(
-      {
-        error:
-          'GEMINI_API_KEY is not configured in Netlify environment variables.',
-      },
-      { status: 500 }
-    );
-  }
-
   const cached = audioCache.get(vowel);
   if (cached) {
     return Response.json(cached);
   }
 
   try {
-    const response = await ttsAi.models.generateContent({
-      model: 'gemini-3.8-flash-lite-tts',
-      contents: [
-        {
-          role: 'user',
-          parts: [
-            {
-              text: vowel,
-              speechMetadata: {
-                style:
-                  'Clear, calm Thai language instructor pronouncing a single Thai vowel sound clearly in standard Thai.',
-              },
-            },
-          ],
-        },
-      ],
-      config: {
-        responseModalities: ['AUDIO'],
-        speechConfig: {
-          voiceConfig: {
-            prebuiltVoiceConfig: { voiceName: 'Kore' },
-          },
-        },
+    const url = `https://translate.google.com/translate_tts?ie=UTF-8&q=${encodeURIComponent(
+      vowel
+    )}&tl=th&client=tw-ob`;
+
+    const response = await fetch(url, {
+      headers: {
+        'User-Agent':
+          'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+        Referer: 'https://translate.google.com/',
       },
     });
 
-    const inlineData =
-      response.candidates?.[0]?.content?.parts?.[0]?.inlineData;
-
-    if (!inlineData?.data) {
+    if (!response.ok) {
       return Response.json(
-        { error: 'Google TTS service did not return audio data.' },
+        { error: `Google TTS service returned status ${response.status}.` },
+        { status: 502 }
+      );
+    }
+
+    const arrayBuffer = await response.arrayBuffer();
+    if (!arrayBuffer || arrayBuffer.byteLength === 0) {
+      return Response.json(
+        { error: 'Google TTS service returned empty audio.' },
         { status: 502 }
       );
     }
 
     const payload = {
-      audioBase64: inlineData.data,
-      mimeType: inlineData.mimeType || 'audio/wav',
+      audioBase64: Buffer.from(arrayBuffer).toString('base64'),
+      mimeType: response.headers.get('content-type') || 'audio/mpeg',
     };
 
     if (audioCache.size < 100) {
@@ -95,34 +64,8 @@ export default async (req: Request): Promise<Response> => {
 
     return Response.json(payload);
   } catch (err) {
-    const rawMessage =
+    const message =
       err instanceof Error ? err.message : 'Google TTS request failed.';
-    if (
-      rawMessage.includes('RESOURCE_EXHAUSTED') ||
-      rawMessage.includes('429') ||
-      rawMessage.toLowerCase().includes('quota')
-    ) {
-      return Response.json(
-        {
-          error:
-            'Google TTS rate limit reached (free tier allows 3 requests per minute). Wait a moment and try again, or use a billing-enabled API key.',
-        },
-        { status: 429 }
-      );
-    }
-    if (
-      rawMessage.includes('API_KEY_INVALID') ||
-      rawMessage.includes('PERMISSION_DENIED') ||
-      rawMessage.includes('403')
-    ) {
-      return Response.json(
-        {
-          error:
-            'Gemini API key is invalid or unauthorized. Please verify GEMINI_API_KEY in Netlify environment variables.',
-        },
-        { status: 403 }
-      );
-    }
-    return Response.json({ error: rawMessage }, { status: 500 });
+    return Response.json({ error: message }, { status: 502 });
   }
 };
