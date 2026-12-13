@@ -245,6 +245,107 @@ export default function App() {
     }
   }
 
+  const vowelDetailsContent = !selectedVowel ? (
+    <div className="py-3 sm:py-5 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+      <div>
+        <h2 className="text-base font-semibold text-slate-900">
+          Vowel Details
+        </h2>
+        <p className="mt-1 text-sm text-slate-500">
+          {activeTab === 'random'
+            ? randomVowel
+              ? 'Click the vowel button above to inspect its Reading Sound, Length/Form, and Pronunciation.'
+              : 'Click "Show Vowel" above, then click the vowel button to inspect its details.'
+            : 'Click any vowel button above to inspect its Reading Sound, Length/Form, and Pronunciation.'}
+        </p>
+      </div>
+      <div className="text-xs text-slate-400 tabular-nums shrink-0">
+        {vowels.length} entries loaded
+      </div>
+    </div>
+  ) : (
+    <div>
+      <div className="grid grid-cols-2 md:grid-cols-12 gap-4 md:gap-0 items-center md:divide-x md:divide-slate-200">
+        {/* Selected Vowel Glyph & Listen Link */}
+        <div className="col-span-2 md:col-span-3 md:pr-6">
+          <div className="text-xs font-medium text-slate-500">
+            Selected Vowel
+          </div>
+          <div className="flex items-baseline gap-4 mt-1">
+            <ColoredThaiVowel
+              vowel={selectedVowel.vowel}
+              className="font-thai text-3xl sm:text-4xl font-semibold leading-[1.3]"
+            />
+            <button
+              type="button"
+              onClick={() => {
+                if (ttsStatus !== 'loading') {
+                  void handleListen(selectedVowel);
+                }
+              }}
+              disabled={ttsStatus === 'loading'}
+              className={`text-sm font-medium underline underline-offset-4 transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900 rounded ${
+                ttsStatus === 'loading'
+                  ? 'text-slate-400 decoration-slate-300 cursor-wait'
+                  : 'text-slate-900 decoration-slate-400 hover:decoration-slate-900 cursor-pointer'
+              }`}
+            >
+              {ttsStatus === 'loading'
+                ? 'Loading...'
+                : ttsStatus === 'playing'
+                ? 'Playing...'
+                : 'Listen'}
+            </button>
+          </div>
+        </div>
+
+        {/* Reading Sound */}
+        <div className="col-span-1 md:col-span-3 md:px-6">
+          <div className="text-xs font-medium text-slate-500">
+            Reading Sound
+          </div>
+          <div className="mt-1 font-mono-code text-lg sm:text-2xl font-semibold text-red-600">
+            {selectedVowel.readingSound}
+          </div>
+        </div>
+
+        {/* Length / Form */}
+        <div className="col-span-1 md:col-span-3 md:px-6">
+          <div className="text-xs font-medium text-slate-500">
+            Length/Form
+          </div>
+          <div className="mt-1 flex items-center gap-2">
+            <span
+              className={`w-3.5 h-3.5 rounded border shrink-0 ${getSwatchColor(
+                selectedVowel.category
+              )}`}
+              aria-hidden="true"
+            />
+            <span className="text-base sm:text-xl font-semibold text-slate-900">
+              {selectedVowel.lengthForm}
+            </span>
+          </div>
+        </div>
+
+        {/* Pronunciation */}
+        <div className="col-span-2 md:col-span-3 md:pl-6">
+          <div className="text-xs font-medium text-slate-500">
+            Pronunciation
+          </div>
+          <div className="mt-1 text-base sm:text-xl font-semibold text-slate-900">
+            {selectedVowel.pronunciation}
+          </div>
+        </div>
+      </div>
+
+      {ttsError && (
+        <p className="mt-3 text-xs font-medium text-red-700">
+          {ttsError}
+        </p>
+      )}
+    </div>
+  );
+
   return (
     <div className="h-screen flex flex-col bg-slate-50 text-slate-900 overflow-hidden">
       {/* Top Header */}
@@ -449,12 +550,12 @@ export default function App() {
               <p className="text-sm font-medium text-red-700">{error}</p>
             </div>
           ) : (
-            <div className="py-8 sm:py-12 flex flex-col items-center justify-center gap-6">
+            <div className="py-4 sm:py-6 flex flex-col items-start gap-6">
               <button
                 type="button"
                 onClick={handleShowRandomVowel}
                 disabled={vowels.length === 0}
-                className="px-5 py-2.5 text-sm font-medium rounded-lg bg-slate-900 text-white hover:bg-slate-800 disabled:bg-slate-300 disabled:cursor-not-allowed transition-colors duration-150 cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:ring-offset-2 active:scale-[0.98]"
+                className="h-[120px] px-6 inline-flex items-center justify-center text-sm font-medium rounded-lg bg-slate-900 text-white hover:bg-slate-800 disabled:bg-slate-300 disabled:cursor-not-allowed transition-colors duration-150 cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:ring-offset-2 active:scale-[0.98]"
               >
                 Show Vowel
               </button>
@@ -477,124 +578,35 @@ export default function App() {
                   />
                 </button>
               ) : (
-                <p className="text-sm text-slate-500 text-center">
+                <p className="text-sm text-slate-500">
                   Click &ldquo;Show Vowel&rdquo; to display a random Thai vowel.
                 </p>
               )}
+
+              <section
+                aria-label="Vowel details"
+                aria-live="polite"
+                className="w-full bg-white border border-slate-200 rounded-xl px-4 sm:px-6 py-4 sm:py-5"
+              >
+                {vowelDetailsContent}
+              </section>
             </div>
           )}
         </div>
       </main>
 
-      {/* Lower Part: Selected Vowel Details */}
-      <section
-        aria-label="Vowel details"
-        aria-live="polite"
-        className="shrink-0 bg-white border-t border-slate-200 max-h-[42vh] overflow-y-auto"
-      >
-        <div className="max-w-6xl mx-auto px-4 sm:px-8 py-4 sm:py-6">
-          {!selectedVowel ? (
-            <div className="py-3 sm:py-5 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-              <div>
-                <h2 className="text-base font-semibold text-slate-900">
-                  Vowel Details
-                </h2>
-                <p className="mt-1 text-sm text-slate-500">
-                  {activeTab === 'random'
-                    ? randomVowel
-                      ? 'Click the vowel button above to inspect its Reading Sound, Length/Form, and Pronunciation.'
-                      : 'Click "Show Vowel" above, then click the vowel button to inspect its details.'
-                    : 'Click any vowel button above to inspect its Reading Sound, Length/Form, and Pronunciation.'}
-                </p>
-              </div>
-              <div className="text-xs text-slate-400 tabular-nums shrink-0">
-                {vowels.length} entries loaded
-              </div>
-            </div>
-          ) : (
-            <div>
-              <div className="grid grid-cols-2 md:grid-cols-12 gap-4 md:gap-0 items-center md:divide-x md:divide-slate-200">
-                {/* Selected Vowel Glyph & Listen Link */}
-                <div className="col-span-2 md:col-span-3 md:pr-6">
-                  <div className="text-xs font-medium text-slate-500">
-                    Selected Vowel
-                  </div>
-                  <div className="flex items-baseline gap-4 mt-1">
-                    <ColoredThaiVowel
-                      vowel={selectedVowel.vowel}
-                      className="font-thai text-3xl sm:text-4xl font-semibold leading-[1.3]"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => {
-                        if (ttsStatus !== 'loading') {
-                          void handleListen(selectedVowel);
-                        }
-                      }}
-                      disabled={ttsStatus === 'loading'}
-                      className={`text-sm font-medium underline underline-offset-4 transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900 rounded ${
-                        ttsStatus === 'loading'
-                          ? 'text-slate-400 decoration-slate-300 cursor-wait'
-                          : 'text-slate-900 decoration-slate-400 hover:decoration-slate-900 cursor-pointer'
-                      }`}
-                    >
-                      {ttsStatus === 'loading'
-                        ? 'Loading...'
-                        : ttsStatus === 'playing'
-                        ? 'Playing...'
-                        : 'Listen'}
-                    </button>
-                  </div>
-                </div>
-
-                {/* Reading Sound */}
-                <div className="col-span-1 md:col-span-3 md:px-6">
-                  <div className="text-xs font-medium text-slate-500">
-                    Reading Sound
-                  </div>
-                  <div className="mt-1 font-mono-code text-lg sm:text-2xl font-semibold text-red-600">
-                    {selectedVowel.readingSound}
-                  </div>
-                </div>
-
-                {/* Length / Form */}
-                <div className="col-span-1 md:col-span-3 md:px-6">
-                  <div className="text-xs font-medium text-slate-500">
-                    Length/Form
-                  </div>
-                  <div className="mt-1 flex items-center gap-2">
-                    <span
-                      className={`w-3.5 h-3.5 rounded border shrink-0 ${getSwatchColor(
-                        selectedVowel.category
-                      )}`}
-                      aria-hidden="true"
-                    />
-                    <span className="text-base sm:text-xl font-semibold text-slate-900">
-                      {selectedVowel.lengthForm}
-                    </span>
-                  </div>
-                </div>
-
-                {/* Pronunciation */}
-                <div className="col-span-2 md:col-span-3 md:pl-6">
-                  <div className="text-xs font-medium text-slate-500">
-                    Pronunciation
-                  </div>
-                  <div className="mt-1 text-base sm:text-xl font-semibold text-slate-900">
-                    {selectedVowel.pronunciation}
-                  </div>
-                </div>
-              </div>
-
-              {ttsError && (
-                <p className="mt-3 text-xs font-medium text-red-700">
-                  {ttsError}
-                </p>
-              )}
-            </div>
-          )}
-        </div>
-      </section>
+      {/* Lower Part: Selected Vowel Details (Vowel Maps tab only) */}
+      {activeTab === 'maps' && (
+        <section
+          aria-label="Vowel details"
+          aria-live="polite"
+          className="shrink-0 bg-white border-t border-slate-200 max-h-[42vh] overflow-y-auto"
+        >
+          <div className="max-w-6xl mx-auto px-4 sm:px-8 py-4 sm:py-6">
+            {vowelDetailsContent}
+          </div>
+        </section>
+      )}
     </div>
   );
 }
