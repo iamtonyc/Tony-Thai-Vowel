@@ -15,7 +15,7 @@ export default defineConfig(() => {
         includeAssets: [
           'icon.svg',
           'apple-touch-icon.png',
-          'assets/aistudio/Thai-Vowel-App-2_7f236818.csv',
+          'assets/aistudio/Thai-Vowel-App-2_5310f183.csv',
         ],
         manifest: {
           id: '/',
@@ -84,7 +84,10 @@ export default defineConfig(() => {
           ],
         },
         devOptions: {
-          enabled: true,
+          // Disabled in dev because vite-plugin-pwa calls import.meta.hot.send
+          // before Vite 8's WebSocket connects, throwing SendBeforeConnectError.
+          // Production builds still generate the full manifest and service worker.
+          enabled: false,
           type: 'module',
         },
       }),

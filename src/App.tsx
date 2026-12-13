@@ -5,7 +5,7 @@ import { PWAInstallButton } from './components/PWAInstallButton';
 import { useOnlineStatus } from './hooks/usePWAInstall';
 import { parseVowelCsv, VowelCategory, VowelEntry } from './types/vowel';
 
-const CSV_PATH = '/assets/aistudio/Thai-Vowel-App-2_7f236818.csv';
+const CSV_PATH = '/assets/aistudio/Thai-Vowel-App-2_5310f183.csv';
 
 type FilterOption = 'All' | VowelCategory;
 
