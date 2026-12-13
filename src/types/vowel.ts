@@ -7,6 +7,7 @@ export interface VowelEntry {
   category: VowelCategory;
   readingSound: string;
   pronunciation: string;
+  difficulty: string;
 }
 
 export function classifyLengthForm(lengthForm: string): VowelCategory {
@@ -57,11 +58,13 @@ export function parseVowelCsv(csvText: string): VowelEntry[] {
   const lengthIdx = headers.findIndex((h) => h.includes('length'));
   const soundIdx = headers.findIndex((h) => h.includes('reading'));
   const pronIdx = headers.findIndex((h) => h.includes('pronounc') || h.includes('pronunc'));
+  const diffIdx = headers.findIndex((h) => h.includes('easy') || h.includes('hard') || h.includes('difficulty'));
 
   const resolvedVowelIdx = vowelIdx >= 0 ? vowelIdx : 0;
   const resolvedLengthIdx = lengthIdx >= 0 ? lengthIdx : 1;
   const resolvedSoundIdx = soundIdx >= 0 ? soundIdx : 2;
   const resolvedPronIdx = pronIdx >= 0 ? pronIdx : 3;
+  const resolvedDiffIdx = diffIdx >= 0 ? diffIdx : 4;
 
   const entries: VowelEntry[] = [];
 
@@ -73,6 +76,7 @@ export function parseVowelCsv(csvText: string): VowelEntry[] {
     const lengthForm = cols[resolvedLengthIdx] ?? '';
     const readingSound = cols[resolvedSoundIdx] ?? '';
     const pronunciation = cols[resolvedPronIdx] ?? '';
+    const difficulty = cols[resolvedDiffIdx] ?? '';
 
     entries.push({
       id: i,
@@ -81,6 +85,7 @@ export function parseVowelCsv(csvText: string): VowelEntry[] {
       category: classifyLengthForm(lengthForm),
       readingSound,
       pronunciation,
+      difficulty,
     });
   }
 

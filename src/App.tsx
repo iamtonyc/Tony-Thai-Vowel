@@ -5,10 +5,11 @@ import { PWAInstallButton } from './components/PWAInstallButton';
 import { useOnlineStatus } from './hooks/usePWAInstall';
 import { parseVowelCsv, VowelCategory, VowelEntry } from './types/vowel';
 
-const CSV_PATH = '/assets/aistudio/Thai-Vowel-App-2_5310f183.csv';
+const CSV_PATH = '/assets/aistudio/Thai-Vowel-App-2_81ac995d.csv';
 
 type TabOption = 'maps' | 'random';
 type FilterOption = 'All' | VowelCategory;
+type DifficultyOption = 'Easy' | 'Hard' | 'Both';
 
 function getButtonColors(category: VowelCategory, isSelected: boolean): string {
   if (category === 'Short') {
@@ -38,6 +39,7 @@ export default function App() {
   const [error, setError] = useState<string | null>(null);
   const [selectedVowel, setSelectedVowel] = useState<VowelEntry | null>(null);
   const [activeTab, setActiveTab] = useState<TabOption>('random');
+  const [difficulty, setDifficulty] = useState<DifficultyOption>('Both');
   const [filter, setFilter] = useState<FilterOption>('All');
   const [randomVowel, setRandomVowel] = useState<VowelEntry | null>(null);
   const [ttsStatus, setTtsStatus] = useState<'idle' | 'loading' | 'playing'>('idle');
@@ -96,19 +98,35 @@ export default function App() {
     };
   }, []);
 
+  const difficultyVowels = useMemo(() => {
+    if (difficulty === 'Both') return vowels;
+    const target = difficulty.toLowerCase();
+    return vowels.filter((v) => v.difficulty.trim().toLowerCase() === target);
+  }, [vowels, difficulty]);
+
+  const difficultyCounts = useMemo(() => {
+    return {
+      Easy: vowels.filter((v) => v.difficulty.trim().toLowerCase() === 'easy')
+        .length,
+      Hard: vowels.filter((v) => v.difficulty.trim().toLowerCase() === 'hard')
+        .length,
+      Both: vowels.length,
+    };
+  }, [vowels]);
+
   const filteredVowels = useMemo(() => {
-    if (filter === 'All') return vowels;
-    return vowels.filter((v) => v.category === filter);
-  }, [vowels, filter]);
+    if (filter === 'All') return difficultyVowels;
+    return difficultyVowels.filter((v) => v.category === filter);
+  }, [difficultyVowels, filter]);
 
   const counts = useMemo(() => {
     return {
-      All: vowels.length,
-      Short: vowels.filter((v) => v.category === 'Short').length,
-      Long: vowels.filter((v) => v.category === 'Long').length,
-      Special: vowels.filter((v) => v.category === 'Special').length,
+      All: difficultyVowels.length,
+      Short: difficultyVowels.filter((v) => v.category === 'Short').length,
+      Long: difficultyVowels.filter((v) => v.category === 'Long').length,
+      Special: difficultyVowels.filter((v) => v.category === 'Special').length,
     };
-  }, [vowels]);
+  }, [difficultyVowels]);
 
   function stopCurrentAudio() {
     if (activeSourceRef.current) {
@@ -129,14 +147,35 @@ export default function App() {
     setSelectedVowel(entry);
   }
 
+  function handleDifficultyChange(next: DifficultyOption) {
+    setDifficulty(next);
+    if (next !== 'Both') {
+      const target = next.toLowerCase();
+      if (
+        randomVowel &&
+        randomVowel.difficulty.trim().toLowerCase() !== target
+      ) {
+        setRandomVowel(null);
+      }
+      if (
+        selectedVowel &&
+        selectedVowel.difficulty.trim().toLowerCase() !== target
+      ) {
+        stopCurrentAudio();
+        setTtsError(null);
+        setSelectedVowel(null);
+      }
+    }
+  }
+
   function handleShowRandomVowel() {
-    if (vowels.length === 0) return;
+    if (difficultyVowels.length === 0) return;
     stopCurrentAudio();
     setTtsError(null);
     setSelectedVowel(null);
-    let candidates = vowels;
-    if (vowels.length > 1 && randomVowel) {
-      candidates = vowels.filter((v) => v.id !== randomVowel.id);
+    let candidates = difficultyVowels;
+    if (difficultyVowels.length > 1 && randomVowel) {
+      candidates = difficultyVowels.filter((v) => v.id !== randomVowel.id);
     }
     const next = candidates[Math.floor(Math.random() * candidates.length)];
     setRandomVowel(next);
@@ -346,6 +385,33 @@ export default function App() {
     </div>
   );
 
+  const difficultyFilterControl = (
+    <div
+      className="flex items-center gap-1 p-1 bg-slate-200/70 rounded-lg"
+      role="group"
+      aria-label="Filter vowels by difficulty"
+    >
+      {(['Easy', 'Hard', 'Both'] as DifficultyOption[]).map((option) => {
+        const isActive = difficulty === option;
+        return (
+          <button
+            key={option}
+            type="button"
+            aria-pressed={isActive}
+            onClick={() => handleDifficultyChange(option)}
+            className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors duration-150 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900 ${
+              isActive
+                ? 'bg-white text-slate-900 shadow-xs'
+                : 'text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            {option} ({difficultyCounts[option]})
+          </button>
+        );
+      })}
+    </div>
+  );
+
   return (
     <div className="h-screen flex flex-col bg-slate-50 text-slate-900 overflow-hidden">
       {/* Top Header */}
@@ -442,37 +508,41 @@ export default function App() {
           {activeTab === 'maps' ? (
             <>
               {/* Filter Toolbar inside Vowel Maps tab */}
-              <div className="flex flex-wrap items-center justify-between gap-4 mb-5">
-                <div className="flex items-center gap-2 text-sm text-slate-600">
+              <div className="flex flex-wrap items-start justify-between gap-4 mb-5">
+                <div className="flex items-center gap-2 text-sm text-slate-600 pt-1.5">
                   <span className="tabular-nums">
-                    {filteredVowels.length} of {vowels.length} vowels
+                    {filteredVowels.length} of {difficultyVowels.length} vowels
                   </span>
                 </div>
 
-                <div
-                  className="flex flex-wrap items-center gap-1 p-1 bg-slate-200/70 rounded-lg"
-                  role="group"
-                  aria-label="Filter vowels by length or form"
-                >
-                  {(['All', 'Short', 'Long', 'Special'] as FilterOption[]).map(
-                    (option) => {
-                      const isActive = filter === option;
-                      return (
-                        <button
-                          key={option}
-                          type="button"
-                          onClick={() => setFilter(option)}
-                          className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors duration-150 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900 ${
-                            isActive
-                              ? 'bg-white text-slate-900 shadow-xs'
-                              : 'text-slate-600 hover:text-slate-900'
-                          }`}
-                        >
-                          {option} ({counts[option]})
-                        </button>
-                      );
-                    }
-                  )}
+                <div className="flex flex-col items-end gap-2">
+                  <div
+                    className="flex flex-wrap items-center gap-1 p-1 bg-slate-200/70 rounded-lg"
+                    role="group"
+                    aria-label="Filter vowels by length or form"
+                  >
+                    {(['All', 'Short', 'Long', 'Special'] as FilterOption[]).map(
+                      (option) => {
+                        const isActive = filter === option;
+                        return (
+                          <button
+                            key={option}
+                            type="button"
+                            onClick={() => setFilter(option)}
+                            className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors duration-150 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900 ${
+                              isActive
+                                ? 'bg-white text-slate-900 shadow-xs'
+                                : 'text-slate-600 hover:text-slate-900'
+                            }`}
+                          >
+                            {option} ({counts[option]})
+                          </button>
+                        );
+                      }
+                    )}
+                  </div>
+
+                  {difficultyFilterControl}
                 </div>
               </div>
 
@@ -550,11 +620,13 @@ export default function App() {
               <p className="text-sm font-medium text-red-700">{error}</p>
             </div>
           ) : (
-            <div className="py-4 sm:py-6 flex flex-col items-start gap-6">
+            <div className="py-1 flex flex-col items-start gap-5">
+              {difficultyFilterControl}
+
               <button
                 type="button"
                 onClick={handleShowRandomVowel}
-                disabled={vowels.length === 0}
+                disabled={difficultyVowels.length === 0}
                 className="h-[120px] px-6 inline-flex items-center justify-center text-sm font-medium rounded-lg bg-slate-900 text-white hover:bg-slate-800 disabled:bg-slate-300 disabled:cursor-not-allowed transition-colors duration-150 cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:ring-offset-2 active:scale-[0.98]"
               >
                 Show Vowel
