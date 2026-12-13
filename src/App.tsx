@@ -7,6 +7,7 @@ import { parseVowelCsv, VowelCategory, VowelEntry } from './types/vowel';
 
 const CSV_PATH = '/assets/aistudio/Thai-Vowel-App-2_5310f183.csv';
 
+type TabOption = 'maps' | 'random';
 type FilterOption = 'All' | VowelCategory;
 
 function getButtonColors(category: VowelCategory, isSelected: boolean): string {
@@ -36,7 +37,9 @@ export default function App() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [selectedVowel, setSelectedVowel] = useState<VowelEntry | null>(null);
+  const [activeTab, setActiveTab] = useState<TabOption>('random');
   const [filter, setFilter] = useState<FilterOption>('All');
+  const [randomVowel, setRandomVowel] = useState<VowelEntry | null>(null);
   const [ttsStatus, setTtsStatus] = useState<'idle' | 'loading' | 'playing'>('idle');
   const [ttsError, setTtsError] = useState<string | null>(null);
   const isOnline = useOnlineStatus();
@@ -124,6 +127,19 @@ export default function App() {
     stopCurrentAudio();
     setTtsError(null);
     setSelectedVowel(entry);
+  }
+
+  function handleShowRandomVowel() {
+    if (vowels.length === 0) return;
+    stopCurrentAudio();
+    setTtsError(null);
+    setSelectedVowel(null);
+    let candidates = vowels;
+    if (vowels.length > 1 && randomVowel) {
+      candidates = vowels.filter((v) => v.id !== randomVowel.id);
+    }
+    const next = candidates[Math.floor(Math.random() * candidates.length)];
+    setRandomVowel(next);
   }
 
   function base64ToArrayBuffer(base64: string): ArrayBuffer {
@@ -280,106 +296,191 @@ export default function App() {
         className="flex-1 min-h-0 overflow-y-auto"
         aria-label="Thai Vowel Map"
       >
-        <div className="max-w-6xl mx-auto px-4 sm:px-8 py-5 sm:py-7">
-          {/* Toolbar row */}
-          <div className="flex flex-wrap items-center justify-between gap-4 mb-5">
-            <div className="flex items-center gap-2 text-sm text-slate-600">
-              <span className="font-semibold text-slate-900">Vowel Map</span>
-              <span aria-hidden="true">·</span>
-              <span className="tabular-nums">
-                {filteredVowels.length} of {vowels.length} vowels
-              </span>
-            </div>
-
-            <div
-              className="flex items-center gap-1 p-1 bg-slate-200/70 rounded-lg"
-              role="group"
-              aria-label="Filter vowels by length or form"
-            >
-              {(['All', 'Short', 'Long', 'Special'] as FilterOption[]).map(
-                (option) => {
-                  const isActive = filter === option;
-                  return (
-                    <button
-                      key={option}
-                      type="button"
-                      onClick={() => setFilter(option)}
-                      className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors duration-150 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900 ${
-                        isActive
-                          ? 'bg-white text-slate-900 shadow-xs'
-                          : 'text-slate-600 hover:text-slate-900'
-                      }`}
-                    >
-                      {option} ({counts[option]})
-                    </button>
-                  );
+        <div className="max-w-6xl mx-auto px-4 sm:px-8 py-4 sm:py-6">
+          {/* Primary Tabs: Random / Vowel Maps */}
+          <div
+            className="flex items-center gap-6 border-b border-slate-200 mb-5"
+            role="tablist"
+            aria-label="App views"
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'random'}
+              onClick={() => {
+                if (activeTab !== 'random') {
+                  stopCurrentAudio();
+                  setTtsError(null);
+                  setSelectedVowel(null);
                 }
+                setActiveTab('random');
+              }}
+              className={`pb-2.5 -mb-px text-sm font-semibold border-b-2 transition-colors duration-150 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900 rounded-t ${
+                activeTab === 'random'
+                  ? 'border-slate-900 text-slate-900'
+                  : 'border-transparent text-slate-500 hover:text-slate-800'
+              }`}
+            >
+              Random
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'maps'}
+              onClick={() => setActiveTab('maps')}
+              className={`pb-2.5 -mb-px text-sm font-semibold border-b-2 transition-colors duration-150 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900 rounded-t ${
+                activeTab === 'maps'
+                  ? 'border-slate-900 text-slate-900'
+                  : 'border-transparent text-slate-500 hover:text-slate-800'
+              }`}
+            >
+              Vowel Maps
+            </button>
+          </div>
+
+          {activeTab === 'maps' ? (
+            <>
+              {/* Filter Toolbar inside Vowel Maps tab */}
+              <div className="flex flex-wrap items-center justify-between gap-4 mb-5">
+                <div className="flex items-center gap-2 text-sm text-slate-600">
+                  <span className="tabular-nums">
+                    {filteredVowels.length} of {vowels.length} vowels
+                  </span>
+                </div>
+
+                <div
+                  className="flex flex-wrap items-center gap-1 p-1 bg-slate-200/70 rounded-lg"
+                  role="group"
+                  aria-label="Filter vowels by length or form"
+                >
+                  {(['All', 'Short', 'Long', 'Special'] as FilterOption[]).map(
+                    (option) => {
+                      const isActive = filter === option;
+                      return (
+                        <button
+                          key={option}
+                          type="button"
+                          onClick={() => setFilter(option)}
+                          className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors duration-150 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900 ${
+                            isActive
+                              ? 'bg-white text-slate-900 shadow-xs'
+                              : 'text-slate-600 hover:text-slate-900'
+                          }`}
+                        >
+                          {option} ({counts[option]})
+                        </button>
+                      );
+                    }
+                  )}
+                </div>
+              </div>
+
+              {/* Mobile compact legend */}
+              <div className="flex sm:hidden items-center gap-4 text-xs text-slate-600 mb-4">
+                <span className="inline-flex items-center gap-1.5">
+                  <span
+                    className="w-3 h-3 rounded border bg-[#FEE2E2] border-[#FCA5A5] inline-block"
+                    aria-hidden="true"
+                  />
+                  Short
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <span
+                    className="w-3 h-3 rounded border bg-[#DCFCE7] border-[#86EFAC] inline-block"
+                    aria-hidden="true"
+                  />
+                  Long
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <span
+                    className="w-3 h-3 rounded border bg-[#FEF3C7] border-[#FCD34D] inline-block"
+                    aria-hidden="true"
+                  />
+                  Special
+                </span>
+              </div>
+
+              {/* Loading / Error / Grid */}
+              {loading ? (
+                <div className="py-16 text-center text-sm text-slate-500">
+                  Loading vowel map...
+                </div>
+              ) : error ? (
+                <div className="py-12 px-6 bg-white border border-red-200 rounded-xl text-center">
+                  <p className="text-sm font-medium text-red-700">{error}</p>
+                </div>
+              ) : filteredVowels.length === 0 ? (
+                <div className="py-16 text-center text-sm text-slate-500">
+                  No vowels match the selected filter.
+                </div>
+              ) : (
+                <div className="grid grid-cols-4 sm:grid-cols-6 md:grid-cols-8 gap-2.5 pb-4">
+                  {filteredVowels.map((item) => {
+                    const isSelected = selectedVowel?.id === item.id;
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => handleSelectVowel(item)}
+                        aria-pressed={isSelected}
+                        aria-label={`${item.vowel} (${item.lengthForm})`}
+                        title={`${item.vowel} — ${item.lengthForm}`}
+                        className={`flex items-center justify-center min-h-[56px] sm:min-h-[64px] px-2 py-2 rounded-lg border transition-all duration-150 ease-out cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:ring-offset-2 active:scale-[0.98] ${getButtonColors(
+                          item.category,
+                          isSelected
+                        )}`}
+                      >
+                        <ColoredThaiVowel
+                          vowel={item.vowel}
+                          className="font-thai text-2xl sm:text-3xl font-medium leading-[1.3] select-none"
+                        />
+                      </button>
+                    );
+                  })}
+                </div>
               )}
-            </div>
-          </div>
-
-          {/* Mobile compact legend */}
-          <div className="flex sm:hidden items-center gap-4 text-xs text-slate-600 mb-4">
-            <span className="inline-flex items-center gap-1.5">
-              <span
-                className="w-3 h-3 rounded border bg-[#FEE2E2] border-[#FCA5A5] inline-block"
-                aria-hidden="true"
-              />
-              Short
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <span
-                className="w-3 h-3 rounded border bg-[#DCFCE7] border-[#86EFAC] inline-block"
-                aria-hidden="true"
-              />
-              Long
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <span
-                className="w-3 h-3 rounded border bg-[#FEF3C7] border-[#FCD34D] inline-block"
-                aria-hidden="true"
-              />
-              Special
-            </span>
-          </div>
-
-          {/* Loading / Error / Grid */}
-          {loading ? (
+            </>
+          ) : loading ? (
             <div className="py-16 text-center text-sm text-slate-500">
-              Loading vowel map...
+              Loading vowels...
             </div>
           ) : error ? (
             <div className="py-12 px-6 bg-white border border-red-200 rounded-xl text-center">
               <p className="text-sm font-medium text-red-700">{error}</p>
             </div>
-          ) : filteredVowels.length === 0 ? (
-            <div className="py-16 text-center text-sm text-slate-500">
-              No vowels match the selected filter.
-            </div>
           ) : (
-            <div className="grid grid-cols-4 sm:grid-cols-6 md:grid-cols-8 gap-2.5 pb-4">
-              {filteredVowels.map((item) => {
-                const isSelected = selectedVowel?.id === item.id;
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => handleSelectVowel(item)}
-                    aria-pressed={isSelected}
-                    aria-label={`${item.vowel} (${item.lengthForm})`}
-                    title={`${item.vowel} — ${item.lengthForm}`}
-                    className={`flex items-center justify-center min-h-[56px] sm:min-h-[64px] px-2 py-2 rounded-lg border transition-all duration-150 ease-out cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:ring-offset-2 active:scale-[0.98] ${getButtonColors(
-                      item.category,
-                      isSelected
-                    )}`}
-                  >
-                    <ColoredThaiVowel
-                      vowel={item.vowel}
-                      className="font-thai text-2xl sm:text-3xl font-medium leading-[1.3] select-none"
-                    />
-                  </button>
-                );
-              })}
+            <div className="py-8 sm:py-12 flex flex-col items-center justify-center gap-6">
+              <button
+                type="button"
+                onClick={handleShowRandomVowel}
+                disabled={vowels.length === 0}
+                className="px-5 py-2.5 text-sm font-medium rounded-lg bg-slate-900 text-white hover:bg-slate-800 disabled:bg-slate-300 disabled:cursor-not-allowed transition-colors duration-150 cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:ring-offset-2 active:scale-[0.98]"
+              >
+                Show Vowel
+              </button>
+
+              {randomVowel ? (
+                <button
+                  type="button"
+                  onClick={() => handleSelectVowel(randomVowel)}
+                  aria-pressed={selectedVowel?.id === randomVowel.id}
+                  aria-label={`${randomVowel.vowel} (${randomVowel.lengthForm})`}
+                  title={`${randomVowel.vowel} — ${randomVowel.lengthForm}`}
+                  className={`flex items-center justify-center min-h-[84px] min-w-[132px] px-6 py-4 rounded-xl border transition-all duration-150 ease-out cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:ring-offset-2 active:scale-[0.98] ${getButtonColors(
+                    randomVowel.category,
+                    selectedVowel?.id === randomVowel.id
+                  )}`}
+                >
+                  <ColoredThaiVowel
+                    vowel={randomVowel.vowel}
+                    className="font-thai text-4xl sm:text-5xl font-medium leading-[1.3] select-none"
+                  />
+                </button>
+              ) : (
+                <p className="text-sm text-slate-500 text-center">
+                  Click &ldquo;Show Vowel&rdquo; to display a random Thai vowel.
+                </p>
+              )}
             </div>
           )}
         </div>
@@ -399,8 +500,11 @@ export default function App() {
                   Vowel Details
                 </h2>
                 <p className="mt-1 text-sm text-slate-500">
-                  Click any vowel button above to inspect its Length/Form,
-                  Reading Sound, and Pronunciation.
+                  {activeTab === 'random'
+                    ? randomVowel
+                      ? 'Click the vowel button above to inspect its Reading Sound, Length/Form, and Pronunciation.'
+                      : 'Click "Show Vowel" above, then click the vowel button to inspect its details.'
+                    : 'Click any vowel button above to inspect its Reading Sound, Length/Form, and Pronunciation.'}
                 </p>
               </div>
               <div className="text-xs text-slate-400 tabular-nums shrink-0">
