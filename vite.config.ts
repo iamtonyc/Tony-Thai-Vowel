@@ -15,7 +15,7 @@ export default defineConfig(() => {
         includeAssets: [
           'icon.svg',
           'apple-touch-icon.png',
-          'assets/aistudio/Thai-Vowel-App-2_81ac995d.csv',
+          'assets/aistudio/Thai-Vowel-App-2_ff71737e.csv',
         ],
         manifest: {
           id: '/',
